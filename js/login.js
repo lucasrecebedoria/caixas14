@@ -1,33 +1,30 @@
-import { app } from "./firebase-config.js";
-import { getAuth, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { emailFromMat, matriculaFromEmail, ADMINS } from "./utils.js";
+import { auth, db } from './firebase-config.js';
+import { signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
-const auth = getAuth(app);
-const db = getFirestore(app);
-await setPersistence(auth, browserLocalPersistence);
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  const matricula = document.getElementById('matricula').value;
+  const senha = document.getElementById('senha').value;
+  const email = `${matricula}@movebuss.local`;
 
-onAuthStateChanged(auth, async (u)=>{
-  if(u){ await ensureProfile(u); location.href="home.html"; }
-});
+  try {
+    const userCredential = await signInWithEmailAndPassword(auth, email, senha);
+    const user = userCredential.user;
 
-async function ensureProfile(u){
-  const ref = doc(db,"usuarios",u.uid);
-  const s = await getDoc(ref);
-  if(!s.exists()){
-    const mat = matriculaFromEmail(u.email);
-    await setDoc(ref, { uid:u.uid, matricula:mat, nome:"Usuário", email:u.email,
-      role: ADMINS.includes(mat) ? "admin" : "user", createdAt: serverTimestamp() });
+    const userDoc = doc(db, "usuarios", user.uid);
+    const snap = await getDoc(userDoc);
+
+    if (!snap.exists()) {
+      await setDoc(userDoc, {
+        matricula,
+        nome: "",
+        role: ["4144", "70029", "6266"].includes(matricula) ? "admin" : "user",
+        createdAt: serverTimestamp()
+      });
+    }
+
+    window.location.href = "home.html";
+  } catch (error) {
+    alert("Erro ao logar: " + error.message);
   }
-}
-
-document.getElementById("loginForm").addEventListener("submit", async (e)=>{
-  e.preventDefault();
-  const matricula = document.getElementById("matricula").value.trim();
-  const senha = document.getElementById("senha").value.trim();
-  try{
-    const cred = await signInWithEmailAndPassword(auth, emailFromMat(matricula), senha);
-    await ensureProfile(cred.user);
-    location.href = "home.html";
-  }catch(err){ alert("Erro ao entrar: " + err.message); }
 });
